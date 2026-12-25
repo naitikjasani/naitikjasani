@@ -41,7 +41,7 @@ I'm a software engineer who builds products end to end, from the server to the s
 <td width="50%" valign="top">
 
 ### 🛒 OZi
-**Backend Developer** · *May 2026 – Oct 2026*
+**Backend Developer** · *May 2026 – Sept 2026*
 
 - Production REST APIs for the Node.js/TypeScript **order service**: placement, live tracking, returns, admin ops
 - **AWS SQS FIFO** workflows for inventory, logistics, wallet settlement and notifications, with claim-based redrive that **prevented duplicate wallet deductions**
