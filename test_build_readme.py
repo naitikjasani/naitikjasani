@@ -32,6 +32,8 @@ def fake_api(repos, commits_by_repo):
     def get(path):
         if path.startswith(f"/users/{b.USER}/repos"):
             return repos
+        if path.endswith("/languages"):
+            return {"Python": 100}
         name = path.split("/")[3]
         return commits_by_repo[name]
 
