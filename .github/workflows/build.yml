@@ -27,19 +27,19 @@ jobs:
       - name: Test
         run: python -m unittest -v
 
-      - name: Refresh README
+      - name: Refresh README and art
         env:
           GH_TOKEN: ${{ github.token }}
         run: python build_readme.py
 
       - name: Commit if changed
         run: |
-          if git diff --quiet README.md; then
-            echo "README unchanged."
+          git add README.md assets
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md
-          git commit -m "Refresh recently shipped"
+          git commit -m "Refresh recently shipped and activity"
           git push

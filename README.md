@@ -1,30 +1,44 @@
-I build backend systems that stay correct when things fail: retries that never charge twice, releases that roll themselves back, and data that survives a lost connection.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/header-dark.svg">
+  <img width="100%" alt="Naitik Jasani. Backend engineer: I build systems that stay correct when things fail. Diagram: a first attempt claims an idempotency key and debits the wallet, but the response is lost. The client retries, finds the key already claimed and stops, so the wallet is charged once." src="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/header-light.svg">
+</picture>
 
 Previously SDE intern at OZi, on the order, returns and wallet services of a quick-commerce app, and at Bajaj Finserv Health, on Spring Boot services handling 100K+ transactions a day. Open to SDE roles; I can join immediately.
 
-<samp>
-<a href="https://naitik-jasani.vercel.app/">portfolio</a> ·
-<a href="https://naitik-jasani.vercel.app/Naitik_Jasani_Resume.pdf">résumé</a> ·
-<a href="https://www.linkedin.com/in/naitikjasani">linkedin</a> ·
-<a href="mailto:naitik.jasani.work@gmail.com">email</a> ·
-<a href="https://leetcode.com/u/flicktoss/">leetcode</a> ·
-<a href="https://codeforces.com/profile/flicktoss">codeforces</a>
-</samp>
-<br /><br />
+Read my [résumé](https://naitik-jasani.vercel.app/Naitik_Jasani_Resume.pdf) or [portfolio](https://naitik-jasani.vercel.app/), find me on [LinkedIn](https://www.linkedin.com/in/naitikjasani), or [email me](mailto:naitik.jasani.work@gmail.com). I've solved 1000+ problems on [LeetCode](https://leetcode.com/u/flicktoss/) and [Codeforces](https://codeforces.com/profile/flicktoss).
 
-<table><tr><td valign="top" width="36%">
+<br />
 
-### Selected work
+<a href="https://github.com/naitikjasani/NaitikOS">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/ekayu-dark.svg">
+    <img width="100%" alt="Ekayu, an offline-first health record built solo: 103 tables, 115 pages, 7 packages. Write path: device outbox, POST /api/events, idempotency claim, event store, handlers. A replayed write gets its original response back, so a retry never logs anything twice." src="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/ekayu-light.svg">
+  </picture>
+</a>
 
-**[Ekayu](https://github.com/naitikjasani/NaitikOS)**: an offline-first health record, built solo. Sync with logical clocks and idempotency keys; a database closed by default with forced row-level security. 115 pages, 103 tables. [Try the demo](https://ekayu-demo.vercel.app)
+Open the [code](https://github.com/naitikjasani/NaitikOS), [try the demo](https://ekayu-demo.vercel.app) or read the [blueprint](https://github.com/naitikjasani/NaitikOS/blob/main/docs/BLUEPRINT.md).
 
-**[EKS Delivery Pipeline](https://github.com/naitikjasani/eks-delivery-pipeline)**: commit to Kubernetes on AWS. 221 of 221 requests served during a rollout; a release that crashes on startup rolls back within 120 seconds.
+<a href="https://github.com/naitikjasani/eks-delivery-pipeline">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/eks-dark.svg">
+    <img width="100%" alt="EKS Delivery Pipeline, commit to Kubernetes on AWS: 221 of 221 requests served during a rollout, 120 seconds to roll back a bad release. Jenkins, ECR, EKS rollout, rollback gate, alerts. If new pods aren't Ready within 120 seconds, the pipeline rolls back and fails the build." src="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/eks-light.svg">
+  </picture>
+</a>
 
-**[GitHub Access Report](https://github.com/naitikjasani/github-access-report-service)**: a Spring Boot service that reports who can access which repositories in a GitHub organization.
+Open the [code](https://github.com/naitikjasani/eks-delivery-pipeline) or read the [architecture](https://github.com/naitikjasani/eks-delivery-pipeline/blob/main/docs/ARCHITECTURE.md).
 
-**[Portfolio](https://github.com/naitikjasani/portfolio)**: Next.js, with Pip, an assistant that answers questions about my work.
+Also: [GitHub Access Report](https://github.com/naitikjasani/github-access-report-service), a Spring Boot service that reports who can access which repositories in a GitHub organization, and [my portfolio](https://github.com/naitikjasani/portfolio), built with Next.js and an assistant that answers questions about my work.
 
-</td><td valign="top" width="34%">
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/activity-dark.svg">
+  <img width="100%" alt="Bar chart of my commits per week to public repositories. The same totals are in the chart's title." src="https://raw.githubusercontent.com/naitikjasani/naitikjasani/main/assets/activity-light.svg">
+</picture>
+
+<br />
+
+<table><tr><td valign="top" width="55%">
 
 ### Recently shipped
 <!-- recent_commits starts -->
@@ -41,7 +55,7 @@ Previously SDE intern at OZi, on the order, returns and wallet services of a qui
 [Add guided live demo script and terminal recordings](https://github.com/naitikjasani/eks-delivery-pipeline/commit/2c769ab5ec32b9759922547f618b6826e1b3d568)<br /><sub>eks-delivery-pipeline · 2026-11-17</sub>
 <!-- recent_commits ends -->
 
-</td><td valign="top" width="30%">
+</td><td valign="top" width="45%">
 
 ### Design docs
 
@@ -57,4 +71,4 @@ Previously SDE intern at OZi, on the order, returns and wallet services of a qui
 
 </td></tr></table>
 
-<sub>The middle column refreshes daily from my public commits, via <a href="https://github.com/naitikjasani/naitikjasani/blob/main/build_readme.py">build_readme.py</a>. My repositories moved here from an earlier account in September 2026, so history on this account starts then.</sub>
+<sub>The chart and the commit list redraw daily from my public commits, via <a href="https://github.com/naitikjasani/naitikjasani/blob/main/build_readme.py">build_readme.py</a> and <a href="https://github.com/naitikjasani/naitikjasani/blob/main/art.py">art.py</a>. My repositories moved here from an earlier account in September 2026, so history on this account starts then. Type: <a href="https://github.com/Omnibus-Type/Archivo">Archivo</a>, SIL Open Font License.</sub>

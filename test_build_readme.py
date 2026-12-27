@@ -2,6 +2,7 @@ import pathlib
 import tempfile
 import unittest
 import urllib.error
+from datetime import date
 
 import build_readme as b
 
@@ -108,7 +109,7 @@ class BuildReadmeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "README.md"
             path.write_text(README, encoding="utf-8")
-            self.assertEqual(b.main(get=broken, readme=path), 0)
+            self.assertEqual(b.main(get=broken, readme=path, assets=pathlib.Path(d)), 0)
             self.assertEqual(path.read_text(encoding="utf-8"), README)
 
     def test_main_writes_rendered_commits(self):
@@ -116,11 +117,46 @@ class BuildReadmeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "README.md"
             path.write_text(README, encoding="utf-8")
-            b.main(get=get, readme=path)
+            b.main(get=get, readme=path, assets=pathlib.Path(d))
             self.assertIn(
                 "[Ship it](https://github.com/x/commit/z9)<br /><sub>app · 2026-03-01</sub>",
                 path.read_text(encoding="utf-8"),
             )
+
+    def test_ist_date_crosses_midnight(self):
+        self.assertEqual(b.ist_date("2026-12-26T19:00:00Z"), date(2026, 12, 27))
+        self.assertEqual(b.ist_date("2026-12-26T18:00:00Z"), date(2026, 12, 26))
+
+    def test_weekly_counts_start_at_first_active_week(self):
+        today = date(2026, 12, 27)  # a Sunday
+        dates = [date(2026, 12, 2), date(2026, 12, 3), date(2026, 12, 21), date(2026, 12, 27), date(2025, 1, 1)]
+        self.assertEqual(
+            b.weekly_counts(dates, today),
+            [(date(2026, 11, 30), 2), (date(2026, 12, 7), 0), (date(2026, 12, 14), 0), (date(2026, 12, 21), 2)],
+        )
+        self.assertEqual(b.weekly_counts([], today), [])
+
+    def test_commit_dates_follows_pages(self):
+        pages = {1: [commit("c", "2026-12-01T10:00:00Z")] * 100, 2: [commit("c", "2026-12-02T10:00:00Z")] * 3}
+        seen = []
+
+        def get(path):
+            page = int(path.rsplit("page=", 1)[1])
+            seen.append(page)
+            return pages[page]
+
+        dates = b.commit_dates(get, [repo("app")], date(2026, 11, 1))
+        self.assertEqual((len(dates), seen), (103, [1, 2]))
+
+    def test_main_draws_the_activity_chart(self):
+        get = fake_api([repo("app")], {"app": [commit("Ship it", "2026-12-24T10:00:00Z", sha="z9")]})
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "README.md"
+            path.write_text(README, encoding="utf-8")
+            b.main(get=get, readme=path, assets=pathlib.Path(d), today=date(2026, 12, 27))
+            chart = (pathlib.Path(d) / "activity-dark.svg").read_text(encoding="utf-8")
+            self.assertIn(": 1 commit<", chart)
+            self.assertIn("the week of 21 Dec 2026", chart)
 
 
 if __name__ == "__main__":
