@@ -1,7 +1,7 @@
 """Draw the profile's SVG art: the header, the project banners and the weekly activity chart.
 
 Each drawing comes in a dark and a light version (README.md picks one with <picture>),
-has a transparent background so it sits on GitHub's own surface, and embeds Archivo
+is painted in GitHub's own page colour so it blends in, and embeds Archivo
 (SIL OFL, assets/fonts) so it looks the same everywhere. Amber marks one thing only:
 the moment something fails and gets handled.
 """
@@ -9,6 +9,7 @@ the moment something fails and gets handled.
 import base64
 import json
 import pathlib
+from datetime import date, timedelta
 from xml.sax.saxutils import escape
 
 ROOT = pathlib.Path(__file__).parent
@@ -16,29 +17,29 @@ FONTS = ROOT / "assets" / "fonts"
 OUT = ROOT / "assets"
 
 THEMES = {
-    "dark": {"fg": "#E6EDF3", "muted": "#9198A1", "line": "#3D444D", "accent": "#F2A93B", "bg": "#0D1117"},
-    "light": {"fg": "#1F2328", "muted": "#59636E", "line": "#D1D9E0", "accent": "#9A5700", "bg": "#FFFFFF"},
+    "dark": {"fg": "#E6EDF3", "muted": "#9198A1", "line": "#3D444D", "accent": "#F2A93B", "ok": "#3FB950", "bg": "#0D1117"},
+    "light": {"fg": "#1F2328", "muted": "#59636E", "line": "#D1D9E0", "accent": "#9A5700", "ok": "#1A7F37", "bg": "#FFFFFF"},
 }
-# "bg" is GitHub's page colour. The art never paints it; it is only used to keep logos legible.
+# "bg" is GitHub's page colour: each drawing's backdrop, and what logos must stay legible against.
 FACES = ("display", "semibold", "medium")
 FALLBACK = "system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 
 PROJECTS = {
     "ekayu": {
         "name": "Ekayu",
-        "line": "Offline-first health record, built solo",
-        "stats": [("103", "tables"), ("115", "pages"), ("7", "packages")],
-        "flow": ["Device outbox", "POST /api/events", "Idempotency claim", "Event store", "Handlers"],
+        "line": "A private health diary that works without internet",
+        "stats": [("103", "database tables"), ("115", "screens"), ("Solo", "built by me")],
+        "flow": ["Saved on the phone", "One secure entrance", "Duplicate check", "Permanent history", "Each step runs once"],
         "handled": 2,
-        "caption": "A replayed write gets its original response back, so a retry never logs anything twice.",
+        "caption": "If the signal drops and the phone tries again, nothing is saved twice.",
     },
     "eks": {
         "name": "EKS Delivery Pipeline",
-        "line": "Commit to Kubernetes on AWS",
-        "stats": [("221/221", "served during a rollout"), ("120 s", "to roll back a bad release")],
-        "flow": ["Jenkins", "ECR", "EKS rollout", "Rollback gate", "Alerts"],
+        "line": "Ships code to the cloud and undoes a bad release by itself",
+        "stats": [("221/221", "requests answered in an update"), ("2 min", "to undo a bad release")],
+        "flow": ["Tests run", "App packaged", "Gradual rollout", "Undo if unhealthy", "Team alerted"],
         "handled": 3,
-        "caption": "If new pods aren't Ready within 120 seconds, the pipeline rolls back and fails the build.",
+        "caption": "If the new version isn't healthy within 120 seconds, the old one comes back automatically.",
     },
 }
 
@@ -63,11 +64,14 @@ def base_css(t, faces):
     )
 
 
-def document(width, height, title, css, body):
+def document(width, height, title, css, body, background):
+    # Painted in GitHub's own page colour, so it is invisible when the themes match and still
+    # legible when a visitor's system theme and GitHub theme disagree.
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
         f'width="{width}" height="{height}" role="img" aria-labelledby="title">'
-        f'<title id="title">{escape(title)}</title><style>{css}</style>{body}</svg>\n'
+        f'<title id="title">{escape(title)}</title><style>{css}</style>'
+        f'<rect width="{width}" height="{height}" fill="{background}"/>{body}</svg>\n'
     )
 
 
@@ -78,15 +82,70 @@ def text(x, y, value, cls, size, anchor="start"):
 
 # --------------------------------------------------------------------------- header
 
-TAGLINE = "Full-stack software engineer. I build products that stay correct when things fail."
+TAGLINE = "Full-stack software engineer. I build apps that keep working when things go wrong."
+ROLES = ["Full-stack", "Backend", "Frontend", "DevOps"]  # as on the portfolio's hero
+ROLE_WIDTHS = {"Full-stack": 91, "Backend": 82, "Frontend": 84, "DevOps": 75}  # Archivo SemiBold, 20px
+AVAILABLE = "Open to work, can join immediately"
+AVAILABLE_WIDTH = 319
+GLANCE = [
+    ("2", "internships: OZi and", "Bajaj Finserv Health"),
+    ("1,000+", "coding problems solved on", "LeetCode and Codeforces"),
+    ("100K+", "transactions a day through", "services I worked on at Bajaj"),
+    ("2026", "B.Tech in Computer Science,", "LNMIIT Jaipur"),
+]
 HEADER_TITLE = (
-    f"Naitik Jasani. {TAGLINE} "
-    "Diagram: a first attempt claims an idempotency key and debits the wallet, but the response "
-    "is lost. The client retries, finds the key already claimed and stops, so the wallet is charged once."
+    f"Naitik Jasani. {TAGLINE} Roles: {', '.join(ROLES)}. {AVAILABLE}. "
+    + " ".join(f"{value} {one} {two}." for value, one, two in GLANCE)
 )
 
 
 def header(theme):
+    t = THEMES[theme]
+    css = base_css(t, FACES) + (
+        ".pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2.4s ease-out infinite}"
+        "@keyframes pulse{from{transform:scale(1);opacity:.7}to{transform:scale(3);opacity:0}}"
+        "@media (prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}}"
+    )
+    body = [text(0, 100, "Naitik Jasani", "d fg", 96), text(2, 150, TAGLINE, "s mu", 28)]
+    x = 2
+    for role in ROLES:
+        width = ROLE_WIDTHS[role] + 40
+        body.append(f'<rect class="sl" stroke-width="1.5" x="{x + 0.75}" y="180.75" width="{width - 1.5}" height="44.5" rx="22.25"/>')
+        body.append(text(x + width / 2, 210, role, "s fg", 20, "middle"))
+        x += width + 12
+    # Availability: the one live thing on the page, a slow pulse beside a plain sentence.
+    x += 12
+    width = AVAILABLE_WIDTH + 62
+    body.append(
+        f'<rect stroke="{t["ok"]}" fill="none" stroke-width="1.5" x="{x + 0.75}" y="180.75" '
+        f'width="{width - 1.5}" height="44.5" rx="22.25"/>'
+    )
+    body.append(f'<circle class="pulse" cx="{x + 26}" cy="203" r="6" fill="{t["ok"]}"/>')
+    body.append(f'<circle cx="{x + 26}" cy="203" r="6" fill="{t["ok"]}"/>')
+    body.append(text(x + 42, 210, AVAILABLE, "s fg", 20))
+    # At a glance.
+    body.append('<path class="sl" stroke-width="1.5" d="M0 262H1200"/>')
+    for i, (value, line_one, line_two) in enumerate(GLANCE):
+        cx = i * 300
+        if i:
+            body.append(f'<path class="sl" stroke-width="1.5" d="M{cx - 24} 296V394"/>')
+        body.append(text(cx, 340, value, "d fg tn", 56))
+        body.append(text(cx, 372, line_one, "m mu", 18))
+        body.append(text(cx, 394, line_two, "m mu", 18))
+    return document(1200, 410, HEADER_TITLE, css, "".join(body), t["bg"])
+
+
+# --------------------------------------------------------------------------- the story
+
+STORY_TITLE = (
+    "The kind of problem I like solving. Your phone pays, then loses signal before hearing back, "
+    "and tries again. The payment gets a one-time tag and the money is taken; the retry finds the tag "
+    "already used and skips, so you are charged once. At OZi I built this kind of safeguard, so a "
+    "retried wallet payment could never be taken twice."
+)
+
+
+def story(theme):
     t = THEMES[theme]
     css = base_css(t, FACES) + (
         ".dr{stroke-dasharray:1;animation:draw .6s ease-out both}"
@@ -100,47 +159,44 @@ def header(theme):
     def at(seconds):
         return f' style="animation-delay:{seconds}s"'
 
-    top, bottom = 262, 362
+    top, bottom, result = 156, 256, 206
     body = [
-        text(0, 100, "Naitik Jasani", "d fg", 96),
-        text(2, 152, TAGLINE, "s mu", 30),
-        # First attempt: claim the key, debit the wallet, then lose the response.
-        text(0, top - 26, "First attempt", "m mu", 20),
+        text(0, 34, "The kind of problem I like solving", "s fg", 24),
+        text(0, 66, "Your phone pays, then loses signal before hearing back. It tries again. Are you charged twice?", "m mu", 19),
+        text(0, top - 26, "You tap Pay", "m mu", 20),
         f'<path class="sf dr k" stroke-width="2" d="M8 {top}H500" pathLength="1"{at(0.2)}/>',
         f'<circle class="fg" cx="8" cy="{top}" r="7"/>',
         f'<g class="in"{at(0.45)}><rect class="sf" stroke-width="2" x="163" y="{top - 7}" width="14" height="14" rx="3"/>'
-        + text(170, top + 34, "claims key", "m mu", 20, "middle")
+        + text(170, top + 34, "gets a one-time tag", "m mu", 20, "middle")
         + "</g>",
         f'<g class="in"{at(0.65)}><circle class="fg" cx="340" cy="{top}" r="6"/>'
-        + text(340, top + 34, "debits wallet", "m mu", 20, "middle")
+        + text(340, top + 34, "money taken", "m mu", 20, "middle")
         + "</g>",
-        f'<g class="in"{at(0.85)}><path class="sa k" stroke-width="3.5" '
-        f'd="M509 {top - 11}l22 22M531 {top - 11}l-22 22"/>'
-        + text(520, top - 26, "response lost", "m ac", 20, "middle")
+        f'<g class="in"{at(0.85)}><path class="sa k" stroke-width="3.5" d="M509 {top - 11}l22 22M531 {top - 11}l-22 22"/>'
+        + text(520, top - 26, "signal lost", "m ac", 20, "middle")
         + "</g>",
-        # The retry: the client tries again; the key is already claimed, so it stops.
         f'<path class="sa dr k" stroke-width="2.5" d="M528 {top + 18}C548 {top + 60} 556 {bottom - 18} 590 {bottom}" '
         f'pathLength="1"{at(1.05)}/>',
         f'<g class="in"{at(1.35)}><path class="sa k" stroke-width="2.5" d="M576 {bottom - 12}L590 {bottom}L572 {bottom + 5}"/>'
-        + text(566, top + 46, "client retries", "m ac", 20)
+        + text(566, top + 46, "app tries again", "m ac", 20)
         + "</g>",
         f'<path class="sf dr k" stroke-width="2" d="M598 {bottom}H880" pathLength="1"{at(1.45)}/>',
         f'<g class="in"{at(1.7)}><rect class="sf" stroke-width="2" x="733" y="{bottom - 7}" width="14" height="14" rx="3"/>'
         f'<path class="sf k" stroke-width="2" d="M736 {bottom}l3 3l5 -6"/>'
-        + text(740, bottom + 34, "key already claimed", "m mu", 20, "middle")
+        + text(740, bottom + 34, "tag seen before", "m mu", 20, "middle")
         + "</g>",
         f'<g class="in"{at(1.95)}><path class="sf k" stroke-width="3" d="M888 {bottom - 12}V{bottom + 12}"/>'
-        + text(888, bottom + 34, "stops", "m mu", 20, "middle")
+        + text(888, bottom + 34, "skips", "m mu", 20, "middle")
         + "</g>",
-        # The outcome.
-        f'<path class="sm dr k" stroke-width="1.5" d="M896 {bottom}C926 {bottom} 936 336 954 324" '
+        f'<path class="sm dr k" stroke-width="1.5" d="M896 {bottom}C926 {bottom} 936 {result + 24} 954 {result + 12}" '
         f'pathLength="1"{at(2.1)}/>',
-        f'<g class="in"{at(2.25)}><circle class="sf" stroke-width="2.5" cx="980" cy="312" r="22"/>'
-        '<path class="sf k" stroke-width="3" d="M970 312l7 7l13 -14"/>'
-        + text(1014, 322, "Charged once", "s fg", 28)
+        f'<g class="in"{at(2.25)}><circle class="sf" stroke-width="2.5" cx="980" cy="{result}" r="22"/>'
+        f'<path class="sf k" stroke-width="3" d="M970 {result}l7 7l13 -14"/>'
+        + text(1014, result + 10, "Charged once", "s fg", 28)
         + "</g>",
+        text(0, 340, "At OZi I built this kind of safeguard, so a retried wallet payment could never be taken twice.", "m fg", 19),
     ]
-    return document(1200, 410, HEADER_TITLE, css, "".join(body))
+    return document(1200, 356, STORY_TITLE, css, "".join(body), t["bg"])
 
 
 # --------------------------------------------------------------------------- project banners
@@ -181,67 +237,132 @@ def banner(slug, theme):
             )
     body.append(text(36, 236, p["caption"], "m mu", 19))
     title = f"{p['name']}: {p['line']}. {' then '.join(p['flow'])}. {p['caption']}"
-    return document(1200, 270, title, css, "".join(body))
+    return document(1200, 270, title, css, "".join(body), t["bg"])
 
 
-# --------------------------------------------------------------------------- activity chart
+# --------------------------------------------------------------------------- statistics
 
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+DAY_LABELS = {0: "Mon", 2: "Wed", 4: "Fri"}
 
 
 def plural(count, noun):
-    return f"{count} {noun}" + ("" if count == 1 else "s")
+    return f"{count:,} {noun}" + ("" if count == 1 else "s")
 
 
-def bar_path(x, base, width, height, radius=4):
-    """A bar anchored to the baseline with a rounded top (its data end) only."""
-    if height <= 0:
-        return ""
-    r = min(radius, width / 2, height)
-    return (
-        f"M{x:.1f} {base}V{base - height + r:.1f}Q{x:.1f} {base - height:.1f} {x + r:.1f} {base - height:.1f}"
-        f"H{x + width - r:.1f}Q{x + width:.1f} {base - height:.1f} {x + width:.1f} {base - height + r:.1f}"
-        f"V{base}Z"
-    )
+def number(value):
+    return "–" if value is None else f"{round(value):,}"
 
 
-def activity(weeks, theme, since_label):
-    """weeks: list of (week_start: date, commits: int), oldest first, ending with the current week."""
+def heat_level(count):
+    """Fixed buckets, so a cell means the same thing from one day to the next."""
+    if count <= 0:
+        return 0
+    return 1 if count == 1 else 2 if count <= 3 else 3 if count <= 7 else 4
+
+
+HEAT_OPACITY = {1: 0.25, 2: 0.45, 3: 0.7, 4: 1.0}
+
+
+def heat_cell(x, y, level, size, t):
+    if level == 0:
+        return f'<rect x="{x + 0.75}" y="{y + 0.75}" width="{size - 1.5}" height="{size - 1.5}" rx="4" fill="none" stroke="{t["line"]}" stroke-width="1.5"/>'
+    return f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="4" fill="{t["fg"]}" fill-opacity="{HEAT_OPACITY[level]}"/>'
+
+
+def stats(data, theme):
+    """data: {"leetcode": {...}, "codeforces": {...}, "github": {...}} as gathered by build_readme.py."""
     t = THEMES[theme]
-    css = base_css(t, ("semibold", "medium"))
-    total = sum(count for _, count in weeks)
-    peak = max((count for _, count in weeks), default=0)
-    top, base = 120, 268
-    slot = 1200 / max(len(weeks), 1)
-    width = max(min(slot * 0.62, 44), 6)
+    lc, cf, gh = data.get("leetcode") or {}, data.get("codeforces") or {}, data.get("github") or {}
     body = [
-        text(0, 34, "Commits per week", "s fg", 24),
-        text(0, 64, f"Across my public repositories since {since_label}: {plural(total, 'commit')}", "m mu", 18),
-        f'<path class="sl" stroke-width="1.5" d="M0 {base + 0.75}H1200"/>',
+        text(0, 34, "By the numbers", "s fg", 24),
+        text(0, 62, "Refreshed daily from GitHub, LeetCode and Codeforces", "m mu", 18),
     ]
-    peak_labelled = False
-    last_month = None
-    for i, (start, count) in enumerate(weeks):
-        x = i * slot + (slot - width) / 2
-        current = i == len(weeks) - 1
-        height = 0 if peak == 0 else (base - top) * count / peak
-        if height:
-            fill = t["fg"] if current else t["muted"]
-            opacity = "" if current else ' fill-opacity="0.55"'
-            body.append(f'<path d="{bar_path(x, base, width, height)}" fill="{fill}"{opacity}/>')
-        is_peak = peak and count == peak and not peak_labelled
-        if current or is_peak:
-            peak_labelled = peak_labelled or bool(is_peak)
-            label_y = round(base - height - 10, 1)
-            body.append(text(round(x + width / 2, 1), label_y, str(count), "s fg tn", 18, "middle"))
-        if start.month != last_month:
-            body.append(text(round(x, 1), base + 30, MONTHS[start.month - 1], "m mu", 16))
-            last_month = start.month
+
+    # Headline numbers.
+    solved = (lc.get("solved") or 0) + (cf.get("solved") or 0) if (lc or cf) else None
+    top = lc.get("top")
+    figures = [
+        (number(solved), "problems solved on", "LeetCode and Codeforces"),
+        (number(lc.get("rating")), "LeetCode contest rating,", f"top {top:.1f}% of contestants" if top else "contest rating"),
+        (number(gh.get("commits")), "code changes (commits) in", "my public projects, last year"),
+        (number(gh.get("active_days")), "days I shipped code,", "last 12 months"),
+    ]
+    for i, (value, line_one, line_two) in enumerate(figures):
+        x = i * 300
+        if i:
+            body.append(f'<path class="sl" stroke-width="1.5" d="M{x - 24} 112V214"/>')
+        body.append(text(x, 158, value, "d fg tn", 52))
+        body.append(text(x, 190, line_one, "m mu", 17))
+        body.append(text(x, 212, line_two, "m mu", 17))
+    body.append(f'<path class="sl" stroke-width="1.5" d="M0 250H1200"/>')
+
+    # LeetCode by difficulty: one stacked bar, ordinal, one ink at rising strength.
+    body.append(text(0, 292, "LeetCode problems by difficulty", "s fg", 20))
+    parts = [("easy", lc.get("easy") or 0, 0.35), ("medium", lc.get("medium") or 0, 0.65), ("hard", lc.get("hard") or 0, 1.0)]
+    total = sum(count for _, count, _ in parts)
+    if total:
+        x, bar_width, gap = 0.0, 560.0, 3
+        usable = bar_width - gap * (len(parts) - 1)
+        for i, (name, count, opacity) in enumerate(parts):
+            width = usable * count / total
+            body.append(f'<rect x="{x:.1f}" y="312" width="{width:.1f}" height="30" rx="4" fill="{t["fg"]}" fill-opacity="{opacity}"/>')
+            last = i == len(parts) - 1
+            label_x = round(x + width, 1) if last else round(x, 1)
+            body.append(text(label_x, 370, f"{count:,} {name}", "m mu", 17, "end" if last else "start"))
+            x += width + gap
+    if cf.get("solved") is not None:
+        peak = f", peak rating {cf['max_rating']:,}" if cf.get("max_rating") else ""
+        body.append(text(0, 412, f"Codeforces: {plural(cf['solved'], 'problem')} solved{peak}", "m mu", 17))
+
+    # Languages: how many repositories use each one.
+    body.append(text(640, 292, "Languages across my projects", "s fg", 20))
+    languages = gh.get("languages") or []
+    most = max((count for _, count in languages), default=0)
+    for i, (name, count) in enumerate(languages[:5]):
+        y = 312 + i * 34
+        body.append(text(640, y + 18, name, "m fg", 17))
+        width = 300 * count / most if most else 0
+        body.append(f'<rect x="780" y="{y + 2}" width="{width:.1f}" height="20" rx="4" fill="{t["fg"]}" fill-opacity="{1.0 if i == 0 else 0.45}"/>')
+        body.append(text(round(780 + width + 10, 1), y + 18, plural(count, "repo"), "m mu", 16))
+    body.append(f'<path class="sl" stroke-width="1.5" d="M0 492H1200"/>')
+
+    # Days with commits: one cell per day, Monday first, from the first active week.
+    days = {date.fromisoformat(day): count for day, count in (gh.get("days") or {}).items()}
+    body.append(text(0, 534, "Days I shipped code", "s fg", 20))
+    bottom = 560
+    if days:
+        first, last = min(days), max(days)
+        start = first - timedelta(days=first.weekday())
+        size, pitch, left, top = 22, 27, 48, 556
+        for weekday, label in DAY_LABELS.items():
+            body.append(text(0, top + weekday * pitch + 16, label, "m mu", 14))
+        column, day, last_month = 0, start, None
+        while day <= last:
+            x = left + column * pitch
+            if day.weekday() == 0 and day.month != last_month:
+                body.append(text(x, top + 7 * pitch + 18, MONTHS[day.month - 1], "m mu", 14))
+                last_month = day.month
+            body.append(heat_cell(x, top + day.weekday() * pitch, heat_level(days.get(day, 0)), size, t))
+            day += timedelta(days=1)
+            if day.weekday() == 0:
+                column += 1
+        # Legend, right-aligned.
+        lx = 1200 - 48 - 5 * pitch
+        body.append(text(lx - 10, top + 16, "Fewer", "m mu", 14, "end"))
+        for level in range(5):
+            body.append(heat_cell(lx + level * pitch, top, level, size, t))
+        body.append(text(1200, top + 16, "More", "m mu", 14, "end"))
+        bottom = top + 7 * pitch + 28
+
     title = (
-        f"Commits per week to my public repositories since {since_label}: "
-        f"{plural(total, 'commit')} in total, at most {peak} in one week."
+        f"By the numbers. {number(solved)} problems solved on LeetCode and Codeforces; "
+        f"LeetCode contest rating {number(lc.get('rating'))}; {number(gh.get('commits'))} commits to public "
+        f"projects and {number(gh.get('active_days'))} days with commits in the last 12 months. "
+        f"LeetCode by difficulty: {lc.get('easy')} easy, {lc.get('medium')} medium, {lc.get('hard')} hard. "
+        "Languages: " + ", ".join(f"{name} in {plural(count, 'repo')}" for name, count in languages[:5]) + "."
     )
-    return document(1200, 310, title, css, "".join(body))
+    return document(1200, bottom, title, base_css(t, FACES), "".join(body), t["bg"])
 
 
 # --------------------------------------------------------------------------- stack
@@ -372,7 +493,7 @@ def stack(theme):
             body.append(text(cx, y + 88, label, "m mu", 14, "middle"))
         y += tile_h + row_gap
     names = "; ".join(f"{group}: {', '.join(label for _, label in items)}" for group, items in STACK)
-    return document(1200, y - row_gap + 4, f"Stack. {names}.", css, "".join(body))
+    return document(1200, y - row_gap + 4, f"Stack. {names}.", css, "".join(body), t["bg"])
 
 
 # --------------------------------------------------------------------------- output
@@ -390,6 +511,7 @@ def write_static(out=OUT):
     changed = False
     for theme in THEMES:
         changed |= write("header", theme, header(theme), out)
+        changed |= write("story", theme, story(theme), out)
         for slug in PROJECTS:
             changed |= write(slug, theme, banner(slug, theme), out)
         changed |= write("stack", theme, stack(theme), out)

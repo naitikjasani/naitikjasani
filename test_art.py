@@ -1,11 +1,19 @@
 import re
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import date, timedelta
 
 import art
 
-WEEKS = [(date(2026, 11, 2) + timedelta(weeks=i), n) for i, n in enumerate([3, 0, 12, 5, 9])]
+DATA = {
+    "leetcode": {"solved": 614, "easy": 154, "medium": 406, "hard": 54, "rating": 1775, "top": 9.68},
+    "codeforces": {"solved": 388, "max_rating": 1261},
+    "github": {
+        "commits": 79,
+        "active_days": 21,
+        "languages": [["JavaScript", 4], ["TypeScript", 3], ["Java", 3]],
+        "days": {"2026-12-01": 1, "2026-12-09": 5, "2026-12-27": 0},
+    },
+}
 
 
 def drawings():
@@ -13,7 +21,8 @@ def drawings():
         yield f"header-{theme}", art.header(theme)
         for slug in art.PROJECTS:
             yield f"{slug}-{theme}", art.banner(slug, theme)
-        yield f"activity-{theme}", art.activity(WEEKS, theme, "the week of 2 Nov 2026")
+        yield f"story-{theme}", art.story(theme)
+        yield f"stats-{theme}", art.stats(DATA, theme)
         yield f"stack-{theme}", art.stack(theme)
 
 
@@ -30,25 +39,28 @@ class ArtTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(re.findall(r"(?:href|src|url)\((?!data:)[^)]*\)|href=\"http", svg), [])
 
-    def test_header_animation_respects_reduced_motion(self):
-        self.assertIn("@media (prefers-reduced-motion:reduce){.dr,.in{animation:none}}", art.header("dark"))
+    def test_animation_respects_reduced_motion(self):
+        self.assertIn("@media (prefers-reduced-motion:reduce){.dr,.in{animation:none}}", art.story("dark"))
+        self.assertIn("@media (prefers-reduced-motion:reduce){.pulse{animation:none;opacity:0}}", art.header("dark"))
 
     def test_themes_use_their_own_inks(self):
         self.assertIn(art.THEMES["dark"]["accent"], art.banner("eks", "dark"))
         self.assertIn(art.THEMES["light"]["accent"], art.banner("eks", "light"))
         self.assertNotIn(art.THEMES["dark"]["accent"], art.banner("eks", "light"))
 
-    def test_activity_labels_total_peak_and_current_week(self):
-        svg = art.activity(WEEKS, "dark", "the week of 2 Nov 2026")
-        self.assertIn("29 commits", svg)
-        self.assertIn(">12</text>", svg)  # the peak
-        self.assertIn(">9</text>", svg)  # this week
-        self.assertEqual(svg.count("<path d="), 4)  # a bar per non-empty week
+    def test_stats_show_the_headline_numbers(self):
+        svg = art.stats(DATA, "dark")
+        for figure in ("1,002", "1,775", "top 9.7% of contestants", ">79<", ">21<", "154 easy", "54 hard",
+                       "Codeforces: 388 problems solved, peak rating 1,261", "4 repos"):
+            self.assertIn(figure, svg)
 
-    def test_activity_handles_a_quiet_window(self):
-        svg = art.activity([(date(2026, 12, 21), 0)], "light", "the week of 21 Dec 2026")
+    def test_stats_survive_missing_sources(self):
+        svg = art.stats({"github": DATA["github"]}, "light")
         ET.fromstring(svg)
-        self.assertIn("0 commits", svg)
+        self.assertIn("–", svg)  # an unknown figure is shown as a dash, never a made-up number
+
+    def test_heat_levels_use_fixed_buckets(self):
+        self.assertEqual([art.heat_level(n) for n in (0, 1, 2, 3, 4, 7, 8, 30)], [0, 1, 2, 2, 3, 3, 4, 4])
 
     def test_every_stack_tool_has_an_icon_or_a_word_mark(self):
         for _, items in art.STACK:

@@ -109,7 +109,7 @@ class BuildReadmeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "README.md"
             path.write_text(README, encoding="utf-8")
-            self.assertEqual(b.main(get=broken, readme=path, assets=pathlib.Path(d)), 0)
+            self.assertEqual(b.main(get=broken, readme=path, assets=pathlib.Path(d), sources={}), 0)
             self.assertEqual(path.read_text(encoding="utf-8"), README)
 
     def test_main_writes_rendered_commits(self):
@@ -117,7 +117,7 @@ class BuildReadmeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "README.md"
             path.write_text(README, encoding="utf-8")
-            b.main(get=get, readme=path, assets=pathlib.Path(d))
+            b.main(get=get, readme=path, assets=pathlib.Path(d), sources={})
             self.assertIn(
                 "[Ship it](https://github.com/x/commit/z9)<br /><sub>app · 2026-03-01</sub>",
                 path.read_text(encoding="utf-8"),
@@ -126,15 +126,6 @@ class BuildReadmeTest(unittest.TestCase):
     def test_ist_date_crosses_midnight(self):
         self.assertEqual(b.ist_date("2026-12-26T19:00:00Z"), date(2026, 12, 27))
         self.assertEqual(b.ist_date("2026-12-26T18:00:00Z"), date(2026, 12, 26))
-
-    def test_weekly_counts_start_at_first_active_week(self):
-        today = date(2026, 12, 27)  # a Sunday
-        dates = [date(2026, 12, 2), date(2026, 12, 3), date(2026, 12, 21), date(2026, 12, 27), date(2025, 1, 1)]
-        self.assertEqual(
-            b.weekly_counts(dates, today),
-            [(date(2026, 11, 30), 2), (date(2026, 12, 7), 0), (date(2026, 12, 14), 0), (date(2026, 12, 21), 2)],
-        )
-        self.assertEqual(b.weekly_counts([], today), [])
 
     def test_commit_dates_follows_pages(self):
         pages = {1: [commit("c", "2026-12-01T10:00:00Z")] * 100, 2: [commit("c", "2026-12-02T10:00:00Z")] * 3}
@@ -148,15 +139,56 @@ class BuildReadmeTest(unittest.TestCase):
         dates = b.commit_dates(get, [repo("app")], date(2026, 11, 1))
         self.assertEqual((len(dates), seen), (103, [1, 2]))
 
-    def test_main_draws_the_activity_chart(self):
-        get = fake_api([repo("app")], {"app": [commit("Ship it", "2026-12-24T10:00:00Z", sha="z9")]})
-        with tempfile.TemporaryDirectory() as d:
-            path = pathlib.Path(d) / "README.md"
-            path.write_text(README, encoding="utf-8")
-            b.main(get=get, readme=path, assets=pathlib.Path(d), today=date(2026, 12, 27))
-            chart = (pathlib.Path(d) / "activity-dark.svg").read_text(encoding="utf-8")
-            self.assertIn(": 1 commit<", chart)
-            self.assertIn("the week of 21 Dec 2026", chart)
+    def test_leetcode_reads_counts_and_contest_rank(self):
+        def post(url, payload, headers):
+            self.assertEqual(payload["variables"], {"u": b.HANDLE})
+            return {"data": {
+                "matchedUser": {"submitStatsGlobal": {"acSubmissionNum": [
+                    {"difficulty": "All", "count": 10}, {"difficulty": "Easy", "count": 5},
+                    {"difficulty": "Medium", "count": 4}, {"difficulty": "Hard", "count": 1}]}},
+                "userContestRanking": {"rating": 1774.55, "topPercentage": 9.68}}}
+
+        self.assertEqual(
+            b.leetcode(post),
+            {"solved": 10, "easy": 5, "medium": 4, "hard": 1, "rating": 1775, "top": 9.68},
+        )
+
+    def test_codeforces_counts_each_problem_once(self):
+        def get(url):
+            if "user.info" in url:
+                return {"result": [{"maxRating": 1261}]}
+            problem = {"contestId": 1, "index": "A"}
+            return {"result": [
+                {"verdict": "OK", "problem": problem},
+                {"verdict": "OK", "problem": problem},
+                {"verdict": "WRONG_ANSWER", "problem": {"contestId": 1, "index": "B"}},
+                {"verdict": "OK", "problem": {"contestId": 2, "index": "A"}},
+            ]}
+
+        self.assertEqual(b.codeforces(get), {"solved": 2, "max_rating": 1261})
+
+    def test_github_stats_counts_the_last_year_and_languages(self):
+        today = date(2026, 12, 27)
+
+        def get(path):
+            if path.endswith("/languages"):
+                return {"app": {"TypeScript": 95, "CSS": 5}, "infra": {"HCL": 60, "Shell": 38, "Makefile": 2}}[path.split("/")[3]]
+            if "/app/" in path:
+                return [commit("a", "2026-12-26T10:00:00Z"), commit("b", "2026-12-26T11:00:00Z"), commit("c", "2025-06-01T00:00:00Z")]
+            return [commit("d", "2026-12-20T10:00:00Z")]
+
+        stats = b.github_stats(get, [repo("app"), repo("infra")], today)
+        self.assertEqual((stats["commits"], stats["active_days"]), (3, 2))
+        self.assertEqual(stats["days"], {"2026-12-20": 1, "2026-12-26": 2, "2026-12-27": 0})
+        self.assertEqual(stats["languages"], [["TypeScript", 1], ["HCL", 1], ["Shell", 1], ["CSS", 1]])
+
+    def test_a_failing_source_keeps_its_last_numbers(self):
+        def broken():
+            raise OSError("blocked")
+
+        previous = {"leetcode": {"solved": 600}, "codeforces": {"solved": 300}}
+        data = b.gather(previous, {"leetcode": broken, "codeforces": lambda: {"solved": 388}})
+        self.assertEqual(data, {"leetcode": {"solved": 600}, "codeforces": {"solved": 388}})
 
 
 if __name__ == "__main__":

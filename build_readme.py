@@ -1,8 +1,9 @@
-"""Refresh the profile from my public commits: the "Recently shipped" column of README.md
-and the weekly activity chart (assets/activity-*.svg), plus the static art from art.py.
+"""Refresh the profile: the "Recently shipped" column of README.md, the statistics panel
+(assets/stats-*.svg, from GitHub, LeetCode and Codeforces) and the static art from art.py.
 
 Runs daily in GitHub Actions (.github/workflows/build.yml). Standard library only.
-If GitHub can't be reached, the README and chart are left exactly as they were.
+Each source fails on its own: if one can't be reached, its last numbers are kept
+(assets/stats.json) and nothing is blanked.
 """
 
 import json
@@ -18,24 +19,38 @@ from datetime import datetime, timedelta, timezone
 import art
 
 USER = "naitikjasani"
+HANDLE = "flicktoss"  # LeetCode and Codeforces
 API = "https://api.github.com"
 SHOWN = 6
 PER_REPO = 3
 MAX_SUBJECT = 70
+HEAT_WEEKS = 26
+MIN_LANGUAGE_SHARE = 0.05
 README = pathlib.Path(__file__).parent / "README.md"
 MARKER = "recent_commits"
-WEEKS = 26
 IST = timezone(timedelta(hours=5, minutes=30))
+LANGUAGE_NAMES = {"PLpgSQL": "SQL"}
+
+
+def http_json(url, payload=None, headers=None):
+    request = urllib.request.Request(
+        url,
+        data=None if payload is None else json.dumps(payload).encode(),
+        headers={"User-Agent": "profile-readme-builder", **(headers or {})},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return json.load(response)
 
 
 def fetch(path):
-    request = urllib.request.Request(API + path, headers={"Accept": "application/vnd.github+json"})
+    headers = {"Accept": "application/vnd.github+json"}
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     if token:
-        request.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(request, timeout=20) as response:
-        return json.load(response)
+        headers["Authorization"] = f"Bearer {token}"
+    return http_json(API + path, headers=headers)
 
+
+# --------------------------------------------------------------------------- commits
 
 CONVENTIONAL_PREFIX = re.compile(r"^[a-z]+(\([^)]*\))?!?:\s*")
 
@@ -100,10 +115,6 @@ def ist_date(timestamp):
     return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).astimezone(IST).date()
 
 
-def week_start(day):
-    return day - timedelta(days=day.weekday())
-
-
 def commit_dates(get, repos, since):
     dates = []
     for repo in repos:
@@ -118,21 +129,85 @@ def commit_dates(get, repos, since):
     return dates
 
 
-def weekly_counts(dates, today):
-    """Commits per week (Monday start) over the last WEEKS weeks, from the first active week."""
-    end = week_start(today)
-    window_start = end - timedelta(weeks=WEEKS - 1)
-    counts = Counter(week_start(day) for day in dates if window_start <= day <= today)
-    if not counts:
-        return []
-    start = min(counts)
-    weeks = (end - start).days // 7 + 1
-    return [(start + timedelta(weeks=i), counts.get(start + timedelta(weeks=i), 0)) for i in range(weeks)]
+# --------------------------------------------------------------------------- statistics
 
 
-def since_label(weeks):
-    first = weeks[0][0]
-    return f"the week of {first.day} {art.MONTHS[first.month - 1]} {first.year}"
+def github_stats(get, repos, today):
+    year_ago = today - timedelta(days=365)
+    dates = [day for day in commit_dates(get, repos, year_ago) if year_ago < day <= today]
+    per_day = Counter(dates)
+
+    # The activity grid: the last HEAT_WEEKS weeks, starting at the first week with a commit.
+    window = today - timedelta(weeks=HEAT_WEEKS) + timedelta(days=1)
+    days = {day.isoformat(): count for day, count in sorted(per_day.items()) if day >= window}
+    if days:
+        days.setdefault(today.isoformat(), 0)
+
+    # Languages: a repository counts for each language that is at least 5% of its code.
+    used, size = Counter(), Counter()
+    for repo in repos:
+        breakdown = get(f"/repos/{repo['full_name']}/languages")
+        total = sum(breakdown.values())
+        for name, amount in breakdown.items():
+            name = LANGUAGE_NAMES.get(name, name)
+            size[name] += amount
+            if total and amount / total >= MIN_LANGUAGE_SHARE:
+                used[name] += 1
+    languages = sorted(used.items(), key=lambda item: (-item[1], -size[item[0]], item[0]))[:5]
+
+    return {
+        "commits": len(dates),
+        "active_days": len(per_day),
+        "languages": [[name, count] for name, count in languages],
+        "days": days,
+    }
+
+
+def leetcode(post=http_json):
+    query = (
+        "query($u:String!){matchedUser(username:$u){submitStatsGlobal{acSubmissionNum{difficulty count}}}"
+        " userContestRanking(username:$u){rating topPercentage}}"
+    )
+    data = post(
+        "https://leetcode.com/graphql",
+        {"query": query, "variables": {"u": HANDLE}},
+        {"Content-Type": "application/json", "Referer": "https://leetcode.com"},
+    )["data"]
+    counts = {row["difficulty"].lower(): row["count"] for row in data["matchedUser"]["submitStatsGlobal"]["acSubmissionNum"]}
+    contest = data.get("userContestRanking") or {}
+    return {
+        "solved": counts["all"],
+        "easy": counts["easy"],
+        "medium": counts["medium"],
+        "hard": counts["hard"],
+        "rating": round(contest["rating"]) if contest.get("rating") else None,
+        "top": contest.get("topPercentage"),
+    }
+
+
+def codeforces(get=http_json):
+    info = get(f"https://codeforces.com/api/user.info?handles={HANDLE}")["result"][0]
+    submissions = get(f"https://codeforces.com/api/user.status?handle={HANDLE}")["result"]
+    solved = {
+        (s["problem"].get("contestId"), s["problem"].get("problemsetName"), s["problem"]["index"])
+        for s in submissions
+        if s.get("verdict") == "OK"
+    }
+    return {"solved": len(solved), "max_rating": info.get("maxRating")}
+
+
+def gather(previous, sources):
+    """Run each source; one that fails keeps its last numbers."""
+    data = dict(previous)
+    for name, source in sources.items():
+        try:
+            data[name] = source()
+        except Exception as error:  # network, blocked, unexpected payload
+            print(f"Kept the last {name} numbers: {error}", file=sys.stderr)
+    return data
+
+
+# --------------------------------------------------------------------------- README
 
 
 def render(entries):
@@ -150,20 +225,31 @@ def replace_section(text, content):
     return pattern.sub(lambda m: f"{m.group(1)}\n{content}\n{m.group(2)}", text)
 
 
-def main(get=fetch, readme=README, assets=art.OUT, today=None):
+def main(get=fetch, readme=README, assets=art.OUT, today=None, sources=None):
     today = today or datetime.now(IST).date()
     if art.write_static(assets):
         print("Redrew the static art.")
+
+    stats_file = assets / "stats.json"
+    previous = json.loads(stats_file.read_text(encoding="utf-8")) if stats_file.exists() else {}
+    if sources is None:
+        sources = {"leetcode": leetcode, "codeforces": codeforces}
+
+    entries = None
     try:
         repos = public_repos(get)
         entries = recent_commits(get, repos)
-        weeks = weekly_counts(commit_dates(get, repos, today - timedelta(weeks=WEEKS)), today)
+        sources = {**sources, "github": lambda: github_stats(get, repos, today)}
     except Exception as error:  # network, rate limit, unexpected payload
-        print(f"Left README and chart unchanged: {error}", file=sys.stderr)
-        return 0
-    if weeks:
+        print(f"Left the commit list and GitHub numbers unchanged: {error}", file=sys.stderr)
+
+    data = gather(previous, sources)
+    if data != previous:
+        stats_file.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    if data:
         for theme in art.THEMES:
-            art.write("activity", theme, art.activity(weeks, theme, since_label(weeks)), assets)
+            art.write("stats", theme, art.stats(data, theme), assets)
+
     if not entries:
         print("No commits found; left README unchanged.", file=sys.stderr)
         return 0
