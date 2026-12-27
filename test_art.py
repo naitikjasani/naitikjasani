@@ -14,6 +14,7 @@ def drawings():
         for slug in art.PROJECTS:
             yield f"{slug}-{theme}", art.banner(slug, theme)
         yield f"activity-{theme}", art.activity(WEEKS, theme, "the week of 2 Nov 2026")
+        yield f"stack-{theme}", art.stack(theme)
 
 
 class ArtTest(unittest.TestCase):
@@ -48,6 +49,28 @@ class ArtTest(unittest.TestCase):
         svg = art.activity([(date(2026, 12, 21), 0)], "light", "the week of 21 Dec 2026")
         ET.fromstring(svg)
         self.assertIn("0 commits", svg)
+
+    def test_every_stack_tool_has_an_icon_or_a_word_mark(self):
+        for _, items in art.STACK:
+            for slug, label in items:
+                with self.subTest(label):
+                    self.assertTrue(slug is None or slug in art.ICONS)
+                    self.assertLessEqual(len(items), 8)
+
+    def test_logos_stay_legible_on_both_themes(self):
+        for theme, t in art.THEMES.items():
+            for _, items in art.STACK:
+                for slug, label in items:
+                    if slug:
+                        with self.subTest(theme=theme, tool=label):
+                            self.assertGreaterEqual(art.contrast(art.brand_ink(art.ICONS[slug]["hex"], theme), t["bg"]), 3.0)
+
+    def test_monochrome_brands_take_the_theme_ink(self):
+        self.assertEqual(art.brand_ink("000000", "dark"), art.THEMES["dark"]["fg"])
+        self.assertEqual(art.brand_ink("0A0A0A", "light"), art.THEMES["light"]["fg"])
+
+    def test_readable_keeps_colours_that_already_pass(self):
+        self.assertEqual(art.readable("3178C6", "#FFFFFF"), "#3178C6")
 
 
 if __name__ == "__main__":

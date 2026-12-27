@@ -7,6 +7,7 @@ the moment something fails and gets handled.
 """
 
 import base64
+import json
 import pathlib
 from xml.sax.saxutils import escape
 
@@ -15,9 +16,10 @@ FONTS = ROOT / "assets" / "fonts"
 OUT = ROOT / "assets"
 
 THEMES = {
-    "dark": {"fg": "#E6EDF3", "muted": "#9198A1", "line": "#3D444D", "accent": "#F2A93B"},
-    "light": {"fg": "#1F2328", "muted": "#59636E", "line": "#D1D9E0", "accent": "#9A5700"},
+    "dark": {"fg": "#E6EDF3", "muted": "#9198A1", "line": "#3D444D", "accent": "#F2A93B", "bg": "#0D1117"},
+    "light": {"fg": "#1F2328", "muted": "#59636E", "line": "#D1D9E0", "accent": "#9A5700", "bg": "#FFFFFF"},
 }
+# "bg" is GitHub's page colour. The art never paints it; it is only used to keep logos legible.
 FACES = ("display", "semibold", "medium")
 FALLBACK = "system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 
@@ -76,8 +78,9 @@ def text(x, y, value, cls, size, anchor="start"):
 
 # --------------------------------------------------------------------------- header
 
+TAGLINE = "Full-stack software engineer. I build products that stay correct when things fail."
 HEADER_TITLE = (
-    "Naitik Jasani. Backend engineer: I build systems that stay correct when things fail. "
+    f"Naitik Jasani. {TAGLINE} "
     "Diagram: a first attempt claims an idempotency key and debits the wallet, but the response "
     "is lost. The client retries, finds the key already claimed and stops, so the wallet is charged once."
 )
@@ -100,7 +103,7 @@ def header(theme):
     top, bottom = 262, 362
     body = [
         text(0, 100, "Naitik Jasani", "d fg", 96),
-        text(2, 152, "Backend engineer. I build systems that stay correct when things fail.", "s mu", 30),
+        text(2, 152, TAGLINE, "s mu", 30),
         # First attempt: claim the key, debit the wallet, then lose the response.
         text(0, top - 26, "First attempt", "m mu", 20),
         f'<path class="sf dr k" stroke-width="2" d="M8 {top}H500" pathLength="1"{at(0.2)}/>',
@@ -241,6 +244,137 @@ def activity(weeks, theme, since_label):
     return document(1200, 310, title, css, "".join(body))
 
 
+# --------------------------------------------------------------------------- stack
+
+ICONS = json.loads((ROOT / "assets" / "icons.json").read_text(encoding="utf-8"))["icons"]
+
+# Mirrors the portfolio's skill groups. (slug, label): slug None draws the label as a word mark,
+# for tools without a usable icon.
+STACK = [
+    ("Languages", [("openjdk", "Java"), ("typescript", "TypeScript"), ("javascript", "JavaScript"),
+                   ("python", "Python"), (None, "SQL")]),
+    ("Frontend", [("react", "React"), ("nextdotjs", "Next.js"), ("tailwindcss", "Tailwind CSS"),
+                  ("html5", "HTML5"), ("css", "CSS"), ("gsap", "GSAP"), ("framer", "Framer Motion")]),
+    ("Backend", [("nodedotjs", "Node.js"), ("express", "Express"), ("nestjs", "NestJS"),
+                 ("springboot", "Spring Boot"), ("socketdotio", "Socket.io"), (None, "gRPC")]),
+    ("Data & messaging", [("postgresql", "PostgreSQL"), ("mysql", "MySQL"), ("mongodb", "MongoDB"),
+                          ("redis", "Redis"), ("supabase", "Supabase"), ("apachekafka", "Kafka"), (None, "SQS")]),
+    ("Cloud & DevOps", [(None, "AWS"), ("docker", "Docker"), ("kubernetes", "Kubernetes"),
+                        ("terraform", "Terraform"), ("jenkins", "Jenkins"), ("githubactions", "GitHub Actions"),
+                        ("argo", "Argo CD"), ("vercel", "Vercel")]),
+    ("Observability & testing", [("prometheus", "Prometheus"), ("grafana", "Grafana"), ("elastic", "ELK"),
+                                 ("sentry", "Sentry"), ("jest", "Jest"), ("puppeteer", "Puppeteer")]),
+]
+
+
+def _linear(channel):
+    c = channel / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _encode(x):
+    x = min(max(x, 0.0), 1.0)
+    v = 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+    return round(min(max(v, 0.0), 1.0) * 255)
+
+
+def _rgb(hex_colour):
+    h = hex_colour.lstrip("#")
+    return [int(h[i : i + 2], 16) for i in (0, 2, 4)]
+
+
+def luminance(hex_colour):
+    r, g, b = (_linear(c) for c in _rgb(hex_colour))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _to_oklab(hex_colour):
+    r, g, b = (_linear(c) for c in _rgb(hex_colour))
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    return (
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+    )
+
+
+def _from_oklab(lightness, a, b):
+    l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    rgb = (
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    )
+    return "#" + "".join(f"{_encode(c):02X}" for c in rgb)
+
+
+def readable(hex_colour, background, target=3.0):
+    """The brand colour, lightened or darkened (hue kept) until it reads at 3:1 on the background."""
+    colour = "#" + hex_colour.lstrip("#").upper()
+    if contrast(colour, background) >= target:
+        return colour
+    lightness, a, b = _to_oklab(colour)
+    step = 0.01 if luminance(background) < 0.5 else -0.01
+    while 0 <= lightness <= 1:
+        lightness += step
+        colour = _from_oklab(lightness, a, b)
+        if contrast(colour, background) >= target:
+            return colour
+    return colour
+
+
+def brand_ink(hex_colour, theme):
+    """How a logo is inked: monochrome brands take the theme's ink; colours keep their hue."""
+    t = THEMES[theme]
+    _, a, b = _to_oklab("#" + hex_colour.lstrip("#"))
+    if (a * a + b * b) ** 0.5 < 0.03:
+        return t["fg"]
+    return readable(hex_colour, t["bg"], 4.5 if theme == "dark" else 3.0)
+
+
+def stack(theme):
+    t = THEMES[theme]
+    css = base_css(t, FACES)
+    label_width, left, slot, tile_w, tile_h, row_gap, top = 240, 240, 120, 110, 104, 14, 96
+    body = [
+        text(0, 34, "Stack", "s fg", 24),
+        text(0, 62, "Tools I've shipped with, at work and in my own projects", "m mu", 18),
+    ]
+    y = top
+    for group, items in STACK:
+        body.append(text(0, y + tile_h / 2 + 7, group, "s fg", 20))
+        for i, (slug, label) in enumerate(items):
+            x = left + i * slot
+            body.append(
+                f'<rect class="sl" stroke-width="1.25" x="{x + 0.5}" y="{y + 0.5}" '
+                f'width="{tile_w - 1}" height="{tile_h - 1}" rx="12"/>'
+            )
+            cx = x + tile_w / 2
+            if slug is None:
+                body.append(text(cx, y + tile_h / 2 + 9, label, "d fg", 26, "middle"))
+                continue
+            icon = ICONS[slug]
+            size = 40
+            colour = brand_ink(icon["hex"], theme)
+            body.append(
+                f'<path transform="translate({cx - size / 2:.1f} {y + 16}) scale({size / 24:.4f})" '
+                f'fill="{colour}" d="{icon["path"]}"/>'
+            )
+            body.append(text(cx, y + 88, label, "m mu", 14, "middle"))
+        y += tile_h + row_gap
+    names = "; ".join(f"{group}: {', '.join(label for _, label in items)}" for group, items in STACK)
+    return document(1200, y - row_gap + 4, f"Stack. {names}.", css, "".join(body))
+
+
 # --------------------------------------------------------------------------- output
 
 
@@ -258,6 +392,7 @@ def write_static(out=OUT):
         changed |= write("header", theme, header(theme), out)
         for slug in PROJECTS:
             changed |= write(slug, theme, banner(slug, theme), out)
+        changed |= write("stack", theme, stack(theme), out)
     return changed
 
 
