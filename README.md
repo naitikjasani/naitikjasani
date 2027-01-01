@@ -58,17 +58,17 @@ Also: [GitHub Access Report](https://github.com/naitikjasani/github-access-repor
 
 ### Recently shipped
 <!-- recent_commits starts -->
+[Improve README with banner, demo preview and diagrams](https://github.com/naitikjasani/library_manager_airtribe/commit/29a4de96ef9aa34c3f16f1a1e29f73948042e0b0)<br /><sub>library_manager_airtribe · 2026-12-27</sub>
+
 [Ask Gemini Flash-Lite first](https://github.com/naitikjasani/portfolio/commit/b7c62c4fe8cd8621c112fee59f262c8f8bd0f5cd)<br /><sub>portfolio · 2026-12-27</sub>
 
 [Keep Pip's answer inside the browser's 28-second wait](https://github.com/naitikjasani/portfolio/commit/12ae6a98c5d955a1fc32609d953d8892e526a82f)<br /><sub>portfolio · 2026-12-27</sub>
 
 [Fall back across Gemini models; fit Groq's free token limit](https://github.com/naitikjasani/portfolio/commit/764a5c12ff8b1030c179327dafd2468abbefe9f1)<br /><sub>portfolio · 2026-12-27</sub>
 
+[Add Campus Library Manager](https://github.com/naitikjasani/library_manager_airtribe/commit/681229377c0a80e4c22298f7bf77b5fad2b10df7)<br /><sub>library_manager_airtribe · 2026-12-27</sub>
+
 [Redesign the sign-in page](https://github.com/naitikjasani/NaitikOS/commit/c2dc76425447e80fa24e84aec4283b1d8b51368e)<br /><sub>NaitikOS · 2026-12-27</sub>
-
-[Fill every screen of the demo](https://github.com/naitikjasani/NaitikOS/commit/86aa709ba6376144bb0e0cb7d89b29ae764161c6)<br /><sub>NaitikOS · 2026-12-27</sub>
-
-[Count finished project tasks, and name things plainly](https://github.com/naitikjasani/NaitikOS/commit/2e1e74e44f4ccbc8e08720738173cb409b70b868)<br /><sub>NaitikOS · 2026-12-27</sub>
 <!-- recent_commits ends -->
 
 </td><td valign="top" width="45%">
